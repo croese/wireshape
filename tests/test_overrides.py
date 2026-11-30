@@ -299,3 +299,65 @@ def test_equality_across_two_resolvers() -> None:
     assert from_a == from_b
     rehomed = b.convert(from_a)  # a model from client A sent through client B
     assert dumped(b, rehomed)["handle"] == "a"
+
+
+def test_aliases_accept_any_listed_name() -> None:
+    r = resolver({"Employee": fields(employee_id={"aliases": ["empId", ["ids", "id"]]})})
+    adapter = r.adapter(Employee)
+    for payload in (
+        {"employee_id": 1, "name": "A"},  # the normal key still works
+        {"empId": 1, "name": "A"},
+        {"ids": {"id": 1}, "name": "A"},
+    ):
+        assert adapter.validate_python(payload).employee_id == 1
+
+
+def test_aliases_first_match_wins() -> None:
+    r = resolver({"Employee": fields(employee_id={"aliases": ["a", "b"]})})
+    adapter = r.adapter(Employee)
+    assert adapter.validate_python({"employee_id": 1, "a": 2, "name": "A"}).employee_id == 1
+    assert adapter.validate_python({"b": 3, "a": 2, "name": "A"}).employee_id == 2
+
+
+def test_aliases_after_alias_and_path() -> None:
+    r = resolver({"Employee": fields(employee_id={"alias": "empId", "aliases": ["uid"]})})
+    adapter = r.adapter(Employee)
+    assert adapter.validate_python({"empId": 1, "name": "A"}).employee_id == 1
+    assert adapter.validate_python({"uid": 2, "name": "A"}).employee_id == 2
+    with pytest.raises(pydantic.ValidationError):  # alias replaces the field name
+        adapter.validate_python({"employee_id": 3, "name": "A"})
+
+    r = resolver({"Employee": fields(employee_id={"path": ["identity", "id"], "aliases": ["uid"]})})
+    adapter = r.adapter(Employee)
+    assert adapter.validate_python({"identity": {"id": 1}, "name": "A"}).employee_id == 1
+    assert adapter.validate_python({"uid": 2, "name": "A"}).employee_id == 2
+
+
+def test_aliases_keep_code_declared_choices() -> None:
+    class Legacy(BaseModel):
+        n: int = Field(validation_alias=pydantic.AliasChoices("num", "number"))
+
+    r = resolver({"Legacy": fields(n={"aliases": ["count"]})})
+    adapter = r.adapter(Legacy)
+    for key in ("num", "number", "count"):
+        assert adapter.validate_python({key: 5}).n == 5
+
+
+def test_aliases_are_receive_only() -> None:
+    r = resolver({"Employee": fields(employee_id={"aliases": ["empId"]})})
+    e = r.adapter(Employee).validate_python({"empId": 1, "name": "A"})
+    assert dumped(r, e) == {"employee_id": 1, "name": "A"}
+
+
+def test_aliases_missing_value_is_an_error() -> None:
+    r = resolver({"Employee": fields(employee_id={"aliases": ["empId"]})})
+    with pytest.raises(pydantic.ValidationError):
+        r.adapter(Employee).validate_python({"name": "A"})
+
+
+def test_aliases_with_exclude_receive_rejected() -> None:
+    r = resolver(
+        {"Employee": fields(employee_id={"aliases": ["x"], "exclude": "both", "default": 0})}
+    )
+    with pytest.raises(ConfigError, match="aliases"):
+        r.model(Employee)

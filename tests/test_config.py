@@ -192,3 +192,30 @@ def test_unknown_profile() -> None:
 def test_invalid_profile_config(tmp_path: Path, text: str) -> None:
     with pytest.raises(ConfigError):
         load_config(write(tmp_path / "c.toml", text))
+
+
+def test_mixed_aliases_parse_from_toml(tmp_path: Path) -> None:
+    text = '[models.A.fields.x]\naliases = ["userId", "uid", ["identity", "id", 0]]\n'
+    config = load_config(write(tmp_path / "c.toml", text))
+    assert config.models["A"].fields["x"].aliases == ("userId", "uid", ("identity", "id", 0))
+
+
+@pytest.mark.parametrize("aliases", ["[]", "[[]]", "[[0, 'a']]", "[1]", "'userId'"])
+def test_invalid_aliases(tmp_path: Path, aliases: str) -> None:
+    with pytest.raises(ConfigError):
+        load_config(write(tmp_path / "c.toml", f"[models.A.fields.x]\naliases = {aliases}\n"))
+
+
+def test_profile_aliases_replace_base_list() -> None:
+    class A:
+        pass
+
+    config = Config.from_mapping(
+        {
+            "models": {"A": {"fields": {"x": {"aliases": ["one", "two"], "alias": "X"}}}},
+            "profiles": {"p": {"models": {"A": {"fields": {"x": {"aliases": ["three"]}}}}}},
+        }
+    )
+    x = config.resolve("p").overrides_for(A)["x"]
+    assert x.aliases == ("three",)
+    assert x.alias == "X"

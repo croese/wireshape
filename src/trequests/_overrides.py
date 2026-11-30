@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from typing import Annotated, Any, TypeIs, Union, cast, get_args, get_origin
 
 from pydantic import (
+    AliasChoices,
     AliasPath,
     BaseModel,
     BeforeValidator,
@@ -191,12 +192,15 @@ class Resolver:
                 validation_alias=override.alias,
                 serialization_alias=override.alias,
             )
+        for key in ("path", "aliases"):
+            if getattr(override, key) is not None and override.exclude in ("receive", "both"):
+                raise ConfigError(f"{where}: {key!r} cannot be combined with exclude = 'receive'")
         if override.path is not None:
-            if override.exclude in ("receive", "both"):
-                raise ConfigError(f"{where}: 'path' cannot be combined with exclude = 'receive'")
-            first, *rest = override.path
-            assert isinstance(first, str)  # guaranteed by FieldOverride validation
-            field_kwargs["validation_alias"] = AliasPath(first, *rest)
+            field_kwargs["validation_alias"] = _alias_path(override.path)
+        if override.aliases is not None:
+            primary = _receive_choices(name, info, field_kwargs.get("validation_alias"))
+            extra = [a if isinstance(a, str) else _alias_path(a) for a in override.aliases]
+            field_kwargs["validation_alias"] = AliasChoices(*primary, *extra)
         for key in CONSTRAINT_KEYS:
             value = getattr(override, key)
             if value is not None:
@@ -276,6 +280,22 @@ def _derived_eq(self: BaseModel, other: object) -> bool:
 
 def _is_model_class(tp: object) -> TypeIs[type[BaseModel]]:
     return isinstance(tp, type) and issubclass(tp, BaseModel)
+
+
+def _alias_path(path: tuple[str | int, ...]) -> AliasPath:
+    first, *rest = path
+    assert isinstance(first, str)  # guaranteed by FieldOverride validation
+    return AliasPath(first, *rest)
+
+
+def _receive_choices(
+    name: str, info: FieldInfo, override: str | AliasPath | None
+) -> list[str | AliasPath]:
+    """The key(s) a field is normally read from, before any extra ``aliases``."""
+    current = override if override is not None else info.validation_alias or info.alias or name
+    if isinstance(current, AliasChoices):
+        return list(current.choices)
+    return [current]
 
 
 def _name(cls: type) -> str:

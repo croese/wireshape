@@ -50,6 +50,10 @@ class FieldOverride(_Strict):
     """Where to read the value from when receiving, e.g. ``["ids", "empId"]``.
     Receive-only: when sending, the field uses ``alias`` or its own name."""
 
+    aliases: tuple[str | JsonPath, ...] | None = None
+    """Extra keys (or nested paths) to accept when receiving, tried in order
+    after the field's normal key. Receive-only."""
+
     required: bool | None = None
     """``false`` makes a required field optional (defaulting to ``None`` unless
     ``default`` is given); ``true`` removes the code-declared default."""
@@ -81,13 +85,26 @@ class FieldOverride(_Strict):
     def _check_consistency(self) -> Self:
         if self.required and self.has_default:
             raise ValueError("'required = true' cannot be combined with 'default'")
-        if self.path is not None and (not self.path or not isinstance(self.path[0], str)):
+        if self.path is not None and not _is_field_path(self.path):
             raise ValueError("'path' must be non-empty and start with a key (a string)")
+        if self.aliases is not None:
+            if not self.aliases:
+                raise ValueError("'aliases' must not be empty")
+            for entry in self.aliases:
+                if not isinstance(entry, str) and not _is_field_path(entry):
+                    raise ValueError(
+                        "each entry in 'aliases' must be a key or a non-empty path "
+                        "that starts with a key"
+                    )
         return self
 
     def set_keys(self) -> dict[str, Any]:
         """Only the keys that were explicitly given."""
         return self.model_dump(include=self.model_fields_set)
+
+
+def _is_field_path(path: JsonPath) -> bool:
+    return bool(path) and isinstance(path[0], str)
 
 
 class ModelOverrides(_Strict):

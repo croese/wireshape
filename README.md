@@ -98,6 +98,9 @@ alias = "userId"           # JSON key used for both sending and receiving
 [models.User.fields.team_id]
 path = ["team", "id"]      # read from a nested location (receive only)
 
+[models.User.fields.email]
+aliases = ["mail", ["contact", "email"]]   # also accept these (receive only)
+
 [models.User.fields.nickname]
 required = false           # optional; defaults to None unless `default` is given
 default = "anon"           # new default (validated against the field type)
@@ -117,6 +120,7 @@ format = "%d/%m/%Y"        # strptime/strftime format for date, datetime or time
 | ---------- | ------------------------------------------------------------------------------------------ |
 | `alias`    | Wire name, used for both validation and serialization.                                     |
 | `path`     | Where to read the value from in the incoming object, as a list of keys (strings) and array indexes (integers); it must start with a key. Receive only: when sending, the field uses `alias` or its own name. Can't be combined with `exclude = "receive"`. |
+| `aliases`  | Extra names to accept when receiving, each a key or a path. The field's normal key (its `path`, else `alias`, else the name or alias declared in code) is tried first, then each entry in order; the first one present wins. Receive only. Can't be combined with `exclude = "receive"`. |
 | `required` | `false` makes the field optional (`T \| None`, default `None`); `true` removes a code-declared default. Can't be combined with `default`. |
 | `default`  | Replaces the default value.                                                                |
 | `exclude`  | `send`: left out of request bodies. `receive`: ignored in responses, so the field must have a default. `both`: both. |
@@ -212,6 +216,7 @@ How layers combine:
   profile sets the same key, its value wins.
 - `required` and `default` count as one setting: a profile that sets either one
   replaces both from the base.
+- Lists such as `aliases` and `path` are replaced, not appended to.
 - A profile can change keys but can't remove them, because TOML has no null.
   The exception is `unwrap = []` or `wrap = []`, which turn off the base value.
 - Model names are matched in each layer separately before merging, so `User` in
@@ -229,9 +234,9 @@ instances are converted to the subclass so that send-side overrides apply too.
 
 ## Limitations
 
-- **`path` is receive-only.** A field read from a nested location is sent back
-  flat, under its `alias` or name. Writing into nested paths isn't supported
-  yet.
+- **`path` and `aliases` are receive-only.** A field read from a nested
+  location or from an extra name is sent back flat, under its `alias` or name.
+  Writing into nested paths isn't supported yet.
 - **`unwrap` applies to the whole body, not to each item.** If every element of
   a list is wrapped, as in JSON:API's
   `{"data": [{"attributes": {...}}, ...]}`, a body-level `unwrap` gets you the
