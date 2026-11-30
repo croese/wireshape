@@ -52,6 +52,7 @@ with Client("https://api.example.com") as client:
 Client(
     base_url=None,  # prefix for relative URLs; absolute URLs bypass it
     config=None,  # Config, or a path to a TOML file (see below)
+    profile=None,  # name of a [profiles.<name>] table to apply, e.g. "v2"
     session=None,  # bring your own requests.Session (not closed by the client)
     raise_for_status=True,  # raise HTTPStatusError on 4xx/5xx
     timeout=None,  # default timeout for every request
@@ -59,7 +60,8 @@ Client(
 ```
 
 `client.dump(obj) -> bytes` and `client.load(data, Type)` expose the same
-serialization, with overrides applied, without making a request.
+serialization as a request, with overrides, `wrap` and `unwrap` applied,
+without making the request.
 
 ### Errors
 
@@ -69,6 +71,7 @@ All errors derive from `trequests.TrequestsError`:
 | ------------------------- | -------------------------------------------------------------------- |
 | `HTTPStatusError`         | 4xx/5xx response (`.response`, `.status_code`)                       |
 | `ResponseValidationError` | body isn't valid JSON or doesn't match `response=` (`.response`, `.errors()`) |
+| `ResponseShapeError`      | body has nothing at the `unwrap` path (`.response`, `.path`)         |
 | `ConfigError`             | invalid TOML, unknown keys, or overrides that don't fit the model    |
 
 ## TOML field overrides
@@ -92,6 +95,9 @@ Pass `config=Config()` to turn overrides off completely.
 [models.User.fields.user_id]
 alias = "userId"           # JSON key used for both sending and receiving
 
+[models.User.fields.team_id]
+path = ["team", "id"]      # read from a nested location (receive only)
+
 [models.User.fields.nickname]
 required = false           # optional; defaults to None unless `default` is given
 default = "anon"           # new default (validated against the field type)
@@ -110,6 +116,7 @@ format = "%d/%m/%Y"        # strptime/strftime format for date, datetime or time
 | Key        | Effect                                                                                     |
 | ---------- | ------------------------------------------------------------------------------------------ |
 | `alias`    | Wire name, used for both validation and serialization.                                     |
+| `path`     | Where to read the value from in the incoming object, as a list of keys (strings) and array indexes (integers); it must start with a key. Receive only: when sending, the field uses `alias` or its own name. Can't be combined with `exclude = "receive"`. |
 | `required` | `false` makes the field optional (`T \| None`, default `None`); `true` removes a code-declared default. Can't be combined with `default`. |
 | `default`  | Replaces the default value.                                                                |
 | `exclude`  | `send`: left out of request bodies. `receive`: ignored in responses, so the field must have a default. `both`: both. |
@@ -118,21 +125,117 @@ format = "%d/%m/%Y"        # strptime/strftime format for date, datetime or time
 
 **Model keys** can be the fully qualified class name (`"myapp.models.User"`,
 which needs quoting), the qualified name (`"Outer.User"`), or the bare class
-name (`User`). The most specific match wins, and entries are not merged.
+name (`User`). Within one layer of config, the most specific match wins and
+entries are not merged.
 
 Unknown keys are rejected when the config is loaded. Field names are checked
 against the model the first time that model is used.
+
+### Envelopes: `unwrap` and `wrap`
+
+Many APIs put the payload inside an envelope. Two top-level keys handle that
+for every request the client makes:
+
+```toml
+unwrap = ["data", "items"]   # responses: validate body["data"]["items"]
+wrap = ["data"]              # request bodies: send {"data": <body>}
+```
+
+Both take a path, a list of keys and (for `unwrap`) array indexes. `wrap`
+goes from the outermost key inwards: `["a", "b"]` sends `{"a": {"b": <body>}}`.
+If a response has nothing at the `unwrap` path, `ResponseShapeError` is raised.
+Calls without `response=` return the raw `requests.Response`, which is never
+unwrapped.
+
+To override either one for a single call, pass `unwrap=` or `wrap=` to that
+call; `None` turns it off for the call:
+
+```python
+client.get("/stats", response=Stats, unwrap=None)
+client.get("/latest", response=Item, unwrap=["data", "items", 0])
+client.post("/batch", body=items, wrap=["batch"])
+```
+
+### Profiles: one model, several API versions
+
+A profile is a named set of settings layered on top of the base config. Pick
+one per client with `Client(profile=...)`. This lets one model class serve
+several versions of an API whose JSON differs.
+
+For example, here is an employee list where v1 and v2 put the payload under
+different envelopes, and the employee ID at a different path under a different
+name:
+
+```jsonc
+// GET /v1/employees
+{"results": [{"emp": {"ids": {"empId": 7}}, "name": "Ada", "hired": "04/03/2021"}]}
+// GET /v2/employees
+{"data": {"employees": [{"identity": {"employeeNumber": 7}, "name": "Ada", "hired": "04/03/2021"}]}}
+```
+
+```toml
+[models.Employee.fields.hired]          # base layer: applies to every profile
+format = "%d/%m/%Y"
+
+[profiles.v1]
+unwrap = ["results"]
+
+[profiles.v1.models.Employee.fields.employee_id]
+path = ["emp", "ids", "empId"]
+
+[profiles.v2]
+unwrap = ["data", "employees"]
+
+[profiles.v2.models.Employee.fields.employee_id]
+path = ["identity", "employeeNumber"]
+```
+
+```python
+class Employee(BaseModel):
+    employee_id: int
+    name: str
+    hired: date
+
+
+v1 = Client("https://hr.example.com/api/v1", profile="v1")
+v2 = Client("https://hr.example.com/api/v2", profile="v2")
+v1.get("/employees", response=list[Employee])  # same class and values from both
+v2.get("/employees", response=list[Employee])
+```
+
+How layers combine:
+
+- A profile accepts the same `models`, `unwrap` and `wrap` keys as the top
+  level.
+- Field overrides merge **key by key**. In the example, the `employee_id` field
+  gets `path` from the profile and would keep an `alias` from the base. When a
+  profile sets the same key, its value wins.
+- `required` and `default` count as one setting: a profile that sets either one
+  replaces both from the base.
+- A profile can change keys but can't remove them, because TOML has no null.
+  The exception is `unwrap = []` or `wrap = []`, which turn off the base value.
+- Model names are matched in each layer separately before merging, so `User` in
+  the base and `"app.models.User"` in a profile both apply to the same class.
+- An unknown profile name raises `ConfigError` when the client is created.
 
 ### How it works
 
 For each model that has overrides, either directly or through a nested model
 field, trequests builds a subclass with those fields redefined. Validated
-responses are instances of that subclass, so `isinstance(user, User)` holds and
-the static type is still `User`. Before a request body is serialized, its
+responses are instances of that subclass, so `isinstance(user, User)` holds,
+the static type is still `User`, and a parsed object compares equal (`==`) to
+a `User` you build yourself with the same values. Before a request body is serialized, its
 instances are converted to the subclass so that send-side overrides apply too.
 
 ## Limitations
 
+- **`path` is receive-only.** A field read from a nested location is sent back
+  flat, under its `alias` or name. Writing into nested paths isn't supported
+  yet.
+- **`unwrap` applies to the whole body, not to each item.** If every element of
+  a list is wrapped, as in JSON:API's
+  `{"data": [{"attributes": {...}}, ...]}`, a body-level `unwrap` gets you the
+  list but can't reach into each item.
 - **Self-referencing models.** In a model such as
   `class Node: children: list[Node]`, overrides apply only at the top level,
   not to the recursive references.

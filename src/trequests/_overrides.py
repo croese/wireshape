@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from typing import Annotated, Any, TypeIs, Union, cast, get_args, get_origin
 
 from pydantic import (
+    AliasPath,
     BaseModel,
     BeforeValidator,
     Field,
@@ -25,7 +26,7 @@ from pydantic import (
 )
 from pydantic.fields import FieldInfo
 
-from ._config import CONSTRAINT_KEYS, Config, FieldOverride
+from ._config import CONSTRAINT_KEYS, FieldOverride, ResolvedConfig
 from .errors import ConfigError
 
 __all__ = ["Resolver"]
@@ -36,7 +37,7 @@ _DATE_TYPES: tuple[type, ...] = (dt.datetime, dt.date, dt.time)
 class Resolver:
     """Maps user types to their override-applied equivalents, with caching."""
 
-    def __init__(self, config: Config) -> None:
+    def __init__(self, config: ResolvedConfig) -> None:
         self.config = config
         self._models: dict[type[BaseModel], type[BaseModel]] = {}
         self._building: set[type[BaseModel]] = set()
@@ -157,7 +158,7 @@ class Resolver:
 
             validators["_trequests_drop_received"] = model_validator(mode="before")(_drop_received)
 
-        return create_model(
+        derived = create_model(
             cls.__name__,
             __base__=cls,
             __module__=cls.__module__,
@@ -165,6 +166,13 @@ class Resolver:
             __validators__=validators,
             **definitions,
         )
+        # Instances of the derived class must compare equal to instances of the
+        # user's class with the same values; pydantic's __eq__ demands the exact
+        # same class. Python tries a subclass's __eq__ first, so this also
+        # covers ``original == derived``.
+        setattr(derived, _ORIGIN_ATTR, original_class(cls))
+        setattr(derived, "__eq__", _derived_eq)  # noqa: B010
+        return derived
 
     def _field(
         self,
@@ -183,6 +191,12 @@ class Resolver:
                 validation_alias=override.alias,
                 serialization_alias=override.alias,
             )
+        if override.path is not None:
+            if override.exclude in ("receive", "both"):
+                raise ConfigError(f"{where}: 'path' cannot be combined with exclude = 'receive'")
+            first, *rest = override.path
+            assert isinstance(first, str)  # guaranteed by FieldOverride validation
+            field_kwargs["validation_alias"] = AliasPath(first, *rest)
         for key in CONSTRAINT_KEYS:
             value = getattr(override, key)
             if value is not None:
@@ -234,6 +248,30 @@ def _code_attributes(attributes: Mapping[str, Any]) -> dict[str, Any]:
         for k, v in attributes.items()
         if k not in _SKIPPED_ATTRIBUTES and v is not None and not (k == "repr" and v is True)
     }
+
+
+_ORIGIN_ATTR = "__trequests_origin__"
+
+
+def original_class(cls: type[BaseModel]) -> type[BaseModel]:
+    """The user's class behind a (possibly derived) model class."""
+    origin: type[BaseModel] = getattr(cls, _ORIGIN_ATTR, cls)
+    return origin
+
+
+def _derived_eq(self: BaseModel, other: object) -> bool:
+    if not isinstance(other, BaseModel):
+        return NotImplemented
+    if original_class(type(self)) is not original_class(type(other)):
+        return False
+    return (
+        self.__pydantic_private__ == other.__pydantic_private__
+        and (self.__pydantic_extra__ or {}) == (other.__pydantic_extra__ or {})
+        and all(
+            getattr(self, name) == getattr(other, name)
+            for name in original_class(type(self)).model_fields
+        )
+    )
 
 
 def _is_model_class(tp: object) -> TypeIs[type[BaseModel]]:

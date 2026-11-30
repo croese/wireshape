@@ -33,7 +33,7 @@ class Team(BaseModel):
 
 
 def resolver(models: dict[str, Any]) -> Resolver:
-    return Resolver(Config.from_mapping({"models": models}))
+    return Resolver(Config.from_mapping({"models": models}).resolve())
 
 
 def fields(**overrides: dict[str, Any]) -> dict[str, Any]:
@@ -232,3 +232,70 @@ def test_self_referencing_model() -> None:
     r = resolver({"Node": fields(value={"alias": "v"})})
     node = r.adapter(Node).validate_python({"v": 1, "children": []})
     assert node.value == 1
+
+
+class Employee(BaseModel):
+    employee_id: int
+    name: str
+
+
+def test_path_reads_nested_value() -> None:
+    r = resolver({"Employee": fields(employee_id={"path": ["emp", "ids", "empId"]})})
+    e = r.adapter(Employee).validate_python({"emp": {"ids": {"empId": 7}}, "name": "A"})
+    assert e.employee_id == 7
+    assert isinstance(e, Employee)
+
+
+def test_path_with_list_index() -> None:
+    r = resolver({"Employee": fields(employee_id={"path": ["ids", 1]})})
+    e = r.adapter(Employee).validate_python({"ids": [5, 7], "name": "A"})
+    assert e.employee_id == 7
+
+
+def test_path_missing_reports_location() -> None:
+    r = resolver({"Employee": fields(employee_id={"path": ["identity", "employeeNumber"]})})
+    with pytest.raises(pydantic.ValidationError) as info:
+        r.adapter(Employee).validate_python({"identity": {}, "name": "A"})
+    assert info.value.errors()[0]["loc"] == ("identity", "employeeNumber")
+
+
+def test_path_is_receive_only() -> None:
+    r = resolver({"Employee": fields(employee_id={"path": ["emp", "id"]})})
+    assert dumped(r, Employee(employee_id=1, name="A")) == {"employee_id": 1, "name": "A"}
+
+
+def test_path_with_alias_sends_alias() -> None:
+    r = resolver({"Employee": fields(employee_id={"path": ["emp", "id"], "alias": "empId"})})
+    e = r.adapter(Employee).validate_python({"emp": {"id": 3}, "name": "A"})
+    assert e.employee_id == 3
+    assert dumped(r, e) == {"empId": 3, "name": "A"}
+
+
+def test_path_with_exclude_receive_rejected() -> None:
+    r = resolver(
+        {"Employee": fields(employee_id={"path": ["a"], "exclude": "receive", "default": 0})}
+    )
+    with pytest.raises(ConfigError, match="path"):
+        r.model(Employee)
+
+
+def test_derived_instances_compare_equal_to_originals() -> None:
+    r = resolver({"User": fields(nickname={"alias": "nick"}), "Address": fields()})
+    parsed = r.adapter(User).validate_python({"id": 1, "name": "A", "nick": "a"})
+    built = User(id=1, name="A", nickname="a")
+    assert type(parsed) is not User
+    assert parsed == built
+    assert built == parsed
+    assert parsed != User(id=2, name="A", nickname="a")
+    assert parsed != Address(street="x", zip_code="y")
+    assert parsed != "not a model"
+
+
+def test_equality_across_two_resolvers() -> None:
+    a = resolver({"User": fields(nickname={"alias": "nick"})})
+    b = resolver({"User": fields(nickname={"alias": "handle"})})
+    from_a = a.adapter(User).validate_python({"id": 1, "name": "A", "nick": "a"})
+    from_b = b.adapter(User).validate_python({"id": 1, "name": "A", "handle": "a"})
+    assert from_a == from_b
+    rehomed = b.convert(from_a)  # a model from client A sent through client B
+    assert dumped(b, rehomed)["handle"] == "a"

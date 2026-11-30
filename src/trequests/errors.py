@@ -6,9 +6,21 @@ import pydantic
 import requests
 from pydantic_core import ErrorDetails
 
+type _Path = tuple[str | int, ...]
+
+
+def format_path(path: _Path) -> str:
+    """Render a JSON path as ``data.items[0].id``."""
+    out = ""
+    for step in path:
+        out += f"[{step}]" if isinstance(step, int) else (f".{step}" if out else step)
+    return out
+
+
 __all__ = [
     "ConfigError",
     "HTTPStatusError",
+    "ResponseShapeError",
     "ResponseValidationError",
     "TrequestsError",
 ]
@@ -47,3 +59,20 @@ class ResponseValidationError(TrequestsError):
     def errors(self) -> list[ErrorDetails]:
         """Shortcut for the underlying pydantic error details."""
         return self.validation_error.errors()
+
+
+class ResponseShapeError(TrequestsError):
+    """The response body has no value at the configured ``unwrap`` path."""
+
+    def __init__(self, path: _Path, depth: int, response: requests.Response | None = None) -> None:
+        self.path = path
+        self.response = response
+        reached = format_path(path[:depth]) or "the top level"
+        where = (
+            f"response from {response.request.method} {response.url}: "
+            if response is not None
+            else ""
+        )
+        super().__init__(
+            f"{where}cannot unwrap {format_path(path)!r}: no {path[depth]!r} at {reached}"
+        )
