@@ -9,6 +9,10 @@ without touching the models.
 
 Requires Python 3.13+.
 
+For a complete, runnable walkthrough, see
+[`examples/employee_directory`](examples/employee_directory/). It talks to two
+incompatible versions of an HR API over real HTTP using one set of models.
+
 ## Quick start
 
 ```python

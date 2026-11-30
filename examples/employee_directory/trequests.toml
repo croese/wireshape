@@ -1,0 +1,81 @@
+# trequests config for the employee directory demo.
+#
+# The models in demo.py describe an employee the way *our* code wants it.
+# Everything below adapts those models to the two API versions' JSON, so the
+# Python code never has to know which version it is talking to.
+
+# --- Base layer: applies to every profile ------------------------------------
+
+# v2 returns salaries; this app should never hold them, even by accident.
+[models.Employee.fields.salary]
+exclude = "receive"
+
+# IDs are always positive. A response that says otherwise is rejected.
+[models.Employee.fields.employee_id]
+ge = 1
+
+# v1 calls the department name "title", v2 calls it "name". Accepting both in
+# the base layer means neither profile needs to mention it.
+[models.Department.fields.name]
+aliases = ["title"]
+
+
+# --- v1: the legacy API ------------------------------------------------------
+
+[profiles.v1]
+unwrap = ["results"]       # lists arrive as {"results": [...], "count": n}
+wrap = ["employee"]        # new employees are sent as {"employee": {...}}
+
+[profiles.v1.models.Employee.fields.employee_id]
+path = ["emp", "ids", "empId"]
+
+[profiles.v1.models.Employee.fields.name]
+alias = "full_name"
+
+[profiles.v1.models.Employee.fields.email]
+alias = "mail"
+
+[profiles.v1.models.Employee.fields.hired]
+alias = "start_date"
+format = "%d/%m/%Y"
+
+[profiles.v1.models.Employee.fields.department]
+alias = "dept"
+
+[profiles.v1.models.NewEmployee.fields.name]
+alias = "full_name"
+
+[profiles.v1.models.NewEmployee.fields.email]
+alias = "mail"
+
+[profiles.v1.models.NewEmployee.fields.hired]
+alias = "start_date"
+format = "%d/%m/%Y"
+
+[profiles.v1.models.NewEmployee.fields.department_code]
+alias = "dept_code"
+
+
+# --- v2: the current API -----------------------------------------------------
+
+[profiles.v2]
+unwrap = ["data", "employees"]   # every response nests employees here
+wrap = ["data"]                  # request bodies go in {"data": {...}}
+
+[profiles.v2.models.Employee.fields.employee_id]
+path = ["identity", "employeeNumber"]
+
+[profiles.v2.models.Employee.fields.name]
+alias = "displayName"
+
+[profiles.v2.models.Employee.fields.hired]
+alias = "hiredOn"
+
+[profiles.v2.models.NewEmployee.fields.name]
+alias = "displayName"
+
+[profiles.v2.models.NewEmployee.fields.hired]
+alias = "hiredOn"
+
+[profiles.v2.models.NewEmployee.fields.department_code]
+alias = "departmentCode"

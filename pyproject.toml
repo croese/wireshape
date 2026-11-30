@@ -32,6 +32,6 @@ line-length = 100
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 
 [tool.pyright]
-include = ["src", "tests"]
+include = ["src", "tests", "examples"]
 strict = ["src", "tests/typing_check.py"]
 pythonVersion = "3.13"
