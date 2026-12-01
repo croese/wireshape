@@ -8,11 +8,31 @@ license-files = ["LICENSE"]
 authors = [
     { name = "croese", email = "croese@gmail.com" }
 ]
-requires-python = ">=3.13"
+requires-python = ">=3.12"
+keywords = ["requests", "pydantic", "http", "api-client", "typing", "serialization", "toml"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Internet :: WWW/HTTP",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
 dependencies = [
     "pydantic>=2.9",
     "requests>=2.32",
+    "typing-extensions>=4.10; python_version < '3.13'",
 ]
+
+[project.urls]
+Homepage = "https://github.com/croese/wireshape"
+Repository = "https://github.com/croese/wireshape"
+Issues = "https://github.com/croese/wireshape/issues"
+Examples = "https://github.com/croese/wireshape/tree/main/examples/employee_directory"
 
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]
@@ -36,4 +56,4 @@ select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 [tool.pyright]
 include = ["src", "tests", "examples"]
 strict = ["src", "tests/typing_check.py"]
-pythonVersion = "3.13"
+pythonVersion = "3.12"

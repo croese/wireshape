@@ -9,10 +9,11 @@ model, ``isinstance(obj, User)`` keeps working and the static type is unchanged.
 from __future__ import annotations
 
 import datetime as dt
+import sys
 import types
 import typing
 from collections.abc import Mapping
-from typing import Annotated, Any, TypeIs, Union, cast, get_args, get_origin
+from typing import Annotated, Any, Union, cast, get_args, get_origin
 
 from pydantic import (
     AliasChoices,
@@ -26,6 +27,11 @@ from pydantic import (
     model_validator,
 )
 from pydantic.fields import FieldInfo
+
+if sys.version_info >= (3, 13):
+    from typing import TypeIs
+else:  # pragma: no cover
+    from typing_extensions import TypeIs
 
 from ._config import CONSTRAINT_KEYS, FieldOverride, ResolvedConfig
 from .errors import ConfigError
