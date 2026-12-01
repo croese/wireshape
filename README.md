@@ -1,5 +1,10 @@
 # wireshape
 
+[![PyPI](https://img.shields.io/pypi/v/wireshape)](https://pypi.org/project/wireshape/)
+[![CI](https://img.shields.io/github/actions/workflow/status/croese/wireshape/ci.yml?branch=main&label=CI)](https://github.com/croese/wireshape/actions/workflows/ci.yml)
+[![Python versions](https://img.shields.io/pypi/pyversions/wireshape)](https://pypi.org/project/wireshape/)
+[![License](https://img.shields.io/pypi/l/wireshape)](https://github.com/croese/wireshape/blob/main/LICENSE)
+
 Strongly typed HTTP calls on top of [`requests`](https://requests.readthedocs.io/).
 You declare the type you send and the type you expect back as
 [pydantic](https://docs.pydantic.dev/) models, and wireshape handles the JSON
