@@ -126,7 +126,7 @@ class Profile(_Strict):
 
 
 class Config(Profile):
-    """Parsed trequests configuration.
+    """Parsed wireshape configuration.
 
     The top-level tables form the base layer. Each entry in ``profiles`` is a
     further layer applied on top when that profile is selected (see
@@ -144,7 +144,7 @@ class Config(Profile):
         try:
             return cls.model_validate(data)
         except ValidationError as exc:
-            raise ConfigError(f"invalid trequests config in {source}:\n{exc}") from exc
+            raise ConfigError(f"invalid wireshape config in {source}:\n{exc}") from exc
 
     def resolve(self, profile: str | None = None) -> ResolvedConfig:
         """The effective configuration with ``profile`` layered over the base."""
@@ -228,7 +228,7 @@ def _read_toml(path: Path) -> dict[str, Any]:
 def _tool_table(data: dict[str, Any]) -> dict[str, Any] | None:
     tool = data.get("tool")
     if isinstance(tool, dict):
-        table = tool.get("trequests")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+        table = tool.get("wireshape")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
         if isinstance(table, dict):
             return table  # pyright: ignore[reportUnknownVariableType]
     return None
@@ -237,8 +237,8 @@ def _tool_table(data: dict[str, Any]) -> dict[str, Any] | None:
 def load_config(path: str | os.PathLike[str]) -> Config:
     """Load a config file.
 
-    A file named ``pyproject.toml`` is read from its ``[tool.trequests]`` table;
-    any other file is treated as a standalone trequests config.
+    A file named ``pyproject.toml`` is read from its ``[tool.wireshape]`` table;
+    any other file is treated as a standalone wireshape config.
     """
     p = Path(path)
     data = _read_toml(p)
@@ -250,7 +250,7 @@ def load_config(path: str | os.PathLike[str]) -> Config:
 def find_pyproject_config(start: str | os.PathLike[str] | None = None) -> Config | None:
     """Walk up from ``start`` (default: cwd) to the nearest ``pyproject.toml``.
 
-    Returns its ``[tool.trequests]`` config, or ``None`` when there is no
+    Returns its ``[tool.wireshape]`` config, or ``None`` when there is no
     pyproject or it has no such table.
     """
     here = Path(start) if start is not None else Path.cwd()

@@ -8,8 +8,8 @@ import pydantic
 import pytest
 from pydantic import BaseModel, Field
 
-from trequests import Config, ConfigError
-from trequests._overrides import Resolver
+from wireshape import Config, ConfigError
+from wireshape._overrides import Resolver
 
 
 class Address(BaseModel):

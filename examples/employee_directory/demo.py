@@ -1,4 +1,4 @@
-"""trequests demo: one set of models, two incompatible versions of an HR API.
+"""wireshape demo: one set of models, two incompatible versions of an HR API.
 
 Run from the repository root:
 
@@ -6,7 +6,7 @@ Run from the repository root:
 
 It starts the fake HR API from server.py on a free local port, then talks to it
 over real HTTP. The models below never mention either API's field names or
-envelopes; trequests.toml (next to this file) maps them per API version.
+envelopes; wireshape.toml (next to this file) maps them per API version.
 """
 
 from __future__ import annotations
@@ -19,14 +19,14 @@ from pathlib import Path
 from pydantic import BaseModel
 from server import make_server
 
-from trequests import (
+from wireshape import (
     Client,
     ConfigError,
     HTTPStatusError,
     ResponseShapeError,
 )
 
-CONFIG = Path(__file__).with_name("trequests.toml")
+CONFIG = Path(__file__).with_name("wireshape.toml")
 
 
 # -- The models: how *this app* wants to see an employee ---------------------

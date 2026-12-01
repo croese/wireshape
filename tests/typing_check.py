@@ -8,7 +8,7 @@ from typing import assert_type
 import requests
 from pydantic import BaseModel
 
-from trequests import DEFAULT, Client
+from wireshape import DEFAULT, Client
 
 
 class User(BaseModel):

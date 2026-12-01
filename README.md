@@ -1,8 +1,8 @@
-# trequests
+# wireshape
 
 Strongly typed HTTP calls on top of [`requests`](https://requests.readthedocs.io/).
 You declare the type you send and the type you expect back as
-[pydantic](https://docs.pydantic.dev/) models, and trequests handles the JSON
+[pydantic](https://docs.pydantic.dev/) models, and wireshape handles the JSON
 serialization and validation. Field-level details such as wire names, defaults,
 exclusions, constraints and date formats can be adjusted from a TOML file
 without touching the models.
@@ -17,7 +17,7 @@ incompatible versions of an HR API over real HTTP using one set of models.
 
 ```python
 from pydantic import BaseModel
-from trequests import Client
+from wireshape import Client
 
 
 class NewUser(BaseModel):
@@ -69,7 +69,7 @@ without making the request.
 
 ### Errors
 
-All errors derive from `trequests.TrequestsError`:
+All errors derive from `wireshape.WireshapeError`:
 
 | Exception                 | When                                                                 |
 | ------------------------- | -------------------------------------------------------------------- |
@@ -82,11 +82,11 @@ All errors derive from `trequests.TrequestsError`:
 
 ### Where config comes from
 
-1. `Client(config="path/to/trequests.toml")`: a standalone file. If the file is
-   named `pyproject.toml`, its `[tool.trequests]` table is used.
+1. `Client(config="path/to/wireshape.toml")`: a standalone file. If the file is
+   named `pyproject.toml`, its `[tool.wireshape]` table is used.
 2. `Client(config=Config(...))`: an already loaded config, for example from
-   `trequests.load_config(path)`.
-3. With no `config`, the `[tool.trequests]` table of the nearest
+   `wireshape.load_config(path)`.
+3. With no `config`, the `[tool.wireshape]` table of the nearest
    `pyproject.toml`, searching upward from the current directory, is used if
    there is one.
 
@@ -95,7 +95,7 @@ Pass `config=Config()` to turn overrides off completely.
 ### Format
 
 ```toml
-# standalone file; in pyproject.toml prefix every table with "tool.trequests."
+# standalone file; in pyproject.toml prefix every table with "tool.wireshape."
 [models.User.fields.user_id]
 alias = "userId"           # JSON key used for both sending and receiving
 
@@ -230,7 +230,7 @@ How layers combine:
 ### How it works
 
 For each model that has overrides, either directly or through a nested model
-field, trequests builds a subclass with those fields redefined. Validated
+field, wireshape builds a subclass with those fields redefined. Validated
 responses are instances of that subclass, so `isinstance(user, User)` holds,
 the static type is still `User`, and a parsed object compares equal (`==`) to
 a `User` you build yourself with the same values. Before a request body is serialized, its

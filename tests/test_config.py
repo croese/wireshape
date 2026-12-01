@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from trequests import Config, ConfigError, find_pyproject_config, load_config
+from wireshape import Config, ConfigError, find_pyproject_config, load_config
 
 STANDALONE = """
 [models.User.fields.user_id]
@@ -22,7 +22,7 @@ def write(path: Path, text: str) -> Path:
 
 
 def test_load_standalone_file(tmp_path: Path) -> None:
-    config = load_config(write(tmp_path / "trequests.toml", STANDALONE))
+    config = load_config(write(tmp_path / "wireshape.toml", STANDALONE))
     assert config.models["User"].fields["user_id"].alias == "userId"
     age = config.models["app.models.User"].fields["age"]
     assert age.ge == 0
@@ -30,13 +30,13 @@ def test_load_standalone_file(tmp_path: Path) -> None:
 
 
 def test_load_explicit_pyproject_reads_tool_table(tmp_path: Path) -> None:
-    text = '[project]\nname = "x"\n\n[tool.trequests.models.User.fields.id]\nalias = "ID"\n'
+    text = '[project]\nname = "x"\n\n[tool.wireshape.models.User.fields.id]\nalias = "ID"\n'
     config = load_config(write(tmp_path / "pyproject.toml", text))
     assert config.models["User"].fields["id"].alias == "ID"
 
 
 def test_find_pyproject_walks_up(tmp_path: Path) -> None:
-    write(tmp_path / "pyproject.toml", '[tool.trequests.models.A.fields.x]\nalias = "X"\n')
+    write(tmp_path / "pyproject.toml", '[tool.wireshape.models.A.fields.x]\nalias = "X"\n')
     nested = tmp_path / "a" / "b"
     nested.mkdir(parents=True)
     config = find_pyproject_config(nested)
@@ -45,13 +45,13 @@ def test_find_pyproject_walks_up(tmp_path: Path) -> None:
 
 
 def test_find_pyproject_defaults_to_cwd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    write(tmp_path / "pyproject.toml", '[tool.trequests.models.A.fields.x]\nalias = "X"\n')
+    write(tmp_path / "pyproject.toml", '[tool.wireshape.models.A.fields.x]\nalias = "X"\n')
     monkeypatch.chdir(tmp_path)
     assert find_pyproject_config() is not None
 
 
 def test_find_pyproject_stops_at_nearest(tmp_path: Path) -> None:
-    write(tmp_path / "pyproject.toml", '[tool.trequests.models.A.fields.x]\nalias = "X"\n')
+    write(tmp_path / "pyproject.toml", '[tool.wireshape.models.A.fields.x]\nalias = "X"\n')
     inner = tmp_path / "inner"
     inner.mkdir()
     write(inner / "pyproject.toml", '[project]\nname = "inner"\n')

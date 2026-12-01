@@ -15,7 +15,7 @@ from .errors import (
     HTTPStatusError,
     ResponseShapeError,
     ResponseValidationError,
-    TrequestsError,
+    WireshapeError,
 )
 
 __all__ = [
@@ -30,7 +30,7 @@ __all__ = [
     "ResolvedConfig",
     "ResponseShapeError",
     "ResponseValidationError",
-    "TrequestsError",
+    "WireshapeError",
     "find_pyproject_config",
     "load_config",
 ]

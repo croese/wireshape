@@ -11,7 +11,7 @@ import responses
 from pydantic import BaseModel
 from responses import matchers
 
-from trequests import (
+from wireshape import (
     Client,
     Config,
     ConfigError,
@@ -158,7 +158,7 @@ def test_external_session_not_closed() -> None:
 
 
 def test_overrides_from_toml_file(mocked: responses.RequestsMock, tmp_path: Path) -> None:
-    config = tmp_path / "trequests.toml"
+    config = tmp_path / "wireshape.toml"
     config.write_text(
         "[models.User.fields.id]\nalias = 'userId'\n"
         "[models.User.fields.password]\nexclude = 'both'\n"
@@ -181,7 +181,7 @@ def test_config_discovered_from_pyproject(
     mocked: responses.RequestsMock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     (tmp_path / "pyproject.toml").write_text(
-        "[tool.trequests.models.User.fields.id]\nalias = 'ID'\n"
+        "[tool.wireshape.models.User.fields.id]\nalias = 'ID'\n"
     )
     monkeypatch.chdir(tmp_path)
     mocked.get(f"{BASE}/u", json={"ID": 5, "name": "A"})
@@ -221,7 +221,7 @@ V2_LIST = {"data": {"employees": [{"identity": {"employeeNumber": 7}, "name": "A
 
 @pytest.fixture
 def employee_config(tmp_path: Path) -> Path:
-    path = tmp_path / "trequests.toml"
+    path = tmp_path / "wireshape.toml"
     path.write_text(EMPLOYEE_CONFIG)
     return path
 

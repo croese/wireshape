@@ -1,8 +1,10 @@
 [project]
-name = "trequests"
+name = "wireshape"
 version = "0.1.0"
 description = "Strongly typed HTTP calls on top of requests, with pydantic models and TOML field overrides"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "croese", email = "croese@gmail.com" }
 ]

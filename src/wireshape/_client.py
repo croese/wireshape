@@ -66,7 +66,7 @@ class Client:
     Args:
         base_url: Prefix for relative request URLs. Absolute URLs bypass it.
         config: A :class:`Config`, or a path to a TOML file. When omitted, the
-            ``[tool.trequests]`` table of the nearest ``pyproject.toml`` is
+            ``[tool.wireshape]`` table of the nearest ``pyproject.toml`` is
             used if there is one. Pass ``Config()`` to disable overrides.
         profile: Name of a ``[profiles.<name>]`` table to layer over the base
             config, e.g. one per API version.

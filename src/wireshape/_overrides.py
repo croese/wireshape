@@ -157,7 +157,7 @@ class Resolver:
                     return {k: v for k, v in mapping.items() if k not in frozen_keys}
                 return data
 
-            validators["_trequests_drop_received"] = model_validator(mode="before")(_drop_received)
+            validators["_wireshape_drop_received"] = model_validator(mode="before")(_drop_received)
 
         derived = create_model(
             cls.__name__,
@@ -254,7 +254,7 @@ def _code_attributes(attributes: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-_ORIGIN_ATTR = "__trequests_origin__"
+_ORIGIN_ATTR = "__wireshape_origin__"
 
 
 def original_class(cls: type[BaseModel]) -> type[BaseModel]:

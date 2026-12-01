@@ -1,4 +1,4 @@
-# trequests config for the employee directory demo.
+# wireshape config for the employee directory demo.
 #
 # The models in demo.py describe an employee the way *our* code wants it.
 # Everything below adapts those models to the two API versions' JSON, so the

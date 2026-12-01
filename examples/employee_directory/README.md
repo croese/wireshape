@@ -3,7 +3,7 @@
 This example uses a fake HR API that serves the same employees through two
 incompatible versions. `demo.py` talks to both with a single set of pydantic
 models. Every difference between the versions is handled in
-[`trequests.toml`](trequests.toml), so the application code never checks which
+[`wireshape.toml`](wireshape.toml), so the application code never checks which
 version it's using.
 
 ```sh

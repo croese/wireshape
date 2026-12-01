@@ -1,4 +1,4 @@
-"""Exceptions raised by trequests."""
+"""Exceptions raised by wireshape."""
 
 from __future__ import annotations
 
@@ -22,19 +22,19 @@ __all__ = [
     "HTTPStatusError",
     "ResponseShapeError",
     "ResponseValidationError",
-    "TrequestsError",
+    "WireshapeError",
 ]
 
 
-class TrequestsError(Exception):
-    """Base class for all trequests errors."""
+class WireshapeError(Exception):
+    """Base class for all wireshape errors."""
 
 
-class ConfigError(TrequestsError, ValueError):
+class ConfigError(WireshapeError, ValueError):
     """The TOML configuration is invalid or does not match the models it targets."""
 
 
-class HTTPStatusError(TrequestsError):
+class HTTPStatusError(WireshapeError):
     """The server answered with a 4xx or 5xx status code."""
 
     def __init__(self, response: requests.Response) -> None:
@@ -45,7 +45,7 @@ class HTTPStatusError(TrequestsError):
         )
 
 
-class ResponseValidationError(TrequestsError):
+class ResponseValidationError(WireshapeError):
     """The response body could not be parsed into the requested type."""
 
     def __init__(self, response: requests.Response, error: pydantic.ValidationError) -> None:
@@ -61,7 +61,7 @@ class ResponseValidationError(TrequestsError):
         return self.validation_error.errors()
 
 
-class ResponseShapeError(TrequestsError):
+class ResponseShapeError(WireshapeError):
     """The response body has no value at the configured ``unwrap`` path."""
 
     def __init__(self, path: _Path, depth: int, response: requests.Response | None = None) -> None:
